@@ -1,0 +1,46 @@
+FROM node:24-bookworm-slim AS assets
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --audit=false
+
+COPY . .
+RUN npm run build
+
+FROM php:8.3-apache-bookworm
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libonig-dev libzip-dev unzip \
+    && docker-php-ext-install mbstring pdo_mysql zip \
+    && a2enmod rewrite \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+WORKDIR /var/www/html
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts
+
+COPY . .
+COPY --from=assets /app/public/build ./public/build
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    VIEW_COMPILED_PATH=/tmp/laravel/views
+
+RUN sed -ri 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf \
+    && sed -ri 's!<Directory /var/www/>!<Directory /var/www/html/public>!' /etc/apache2/apache2.conf \
+    && sed -ri '/<Directory \/var\/www\/html\/public>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf \
+    && sed -ri 's!/var/run/apache2!/tmp/apache2/run!g; s!/var/lock/apache2!/tmp/apache2/lock!g; s!/var/log/apache2!/tmp/apache2/log!g' /etc/apache2/envvars \
+    && sed -ri 's!ErrorLog .*!ErrorLog /proc/self/fd/2!; s!CustomLog .* combined!CustomLog /proc/self/fd/1 combined!' /etc/apache2/sites-available/000-default.conf \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && php artisan package:discover --ansi \
+    && mkdir -p bootstrap/cache storage/framework/views /tmp/laravel/views /tmp/apache2/run /tmp/apache2/lock /tmp/apache2/log \
+    && chown -R www-data:www-data bootstrap/cache storage /tmp/laravel /tmp/apache2
+
+EXPOSE 80
+
+CMD ["sh", "-c", "mkdir -p /tmp/laravel/views /tmp/apache2/run /tmp/apache2/lock /tmp/apache2/log && exec apache2-foreground"]
