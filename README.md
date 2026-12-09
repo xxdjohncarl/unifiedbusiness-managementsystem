@@ -49,9 +49,9 @@ Vercel's container filesystem is read-only except for temporary files. Logs are 
 
 ## Railway deployment
 
-Connect the repository to Railway and use its Dockerfile builder with the repository root as the build context and `Dockerfile` as the Dockerfile path. Leave the Start Command unset so the image starts Apache from the Dockerfile. Set the Pre-deploy Command to `php artisan migrate --force`; do not run database seeding on every application start.
+Connect the repository to Railway and use the root `Dockerfile`. Attach a persistent volume at `/data`; the image creates `/data/database.sqlite` only when it is missing, runs non-destructive pending migrations after the volume is mounted, and starts Apache on Railway's `PORT`. Keep the Start Command unset and do not use a Pre-deploy migration command because Railway volumes are not mounted during pre-deploy commands.
 
-Configure `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL` in Railway. Attach a persistent MySQL database and configure its connection values, along with `SESSION_DRIVER=database` and `CACHE_STORE=database`. Product photos use local storage and will not persist across redeploys unless persistent storage or object storage is configured.
+Configure production variables and a single replica. SQLite and uploaded product photos share the persistent volume; deployment configuration and safe data-transfer steps are in [RAILWAY_DEPLOYMENT.md](./RAILWAY_DEPLOYMENT.md).
 
 ## Laravel Cloud deployment
 
