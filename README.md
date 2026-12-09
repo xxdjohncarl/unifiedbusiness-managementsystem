@@ -47,6 +47,12 @@ Configure these Vercel environment variables before deploying: `APP_KEY` (a uniq
 
 Vercel's container filesystem is read-only except for temporary files. Logs are sent to standard error and compiled views use `/tmp`; uploaded product photos still use local storage and therefore need external object storage to persist or to support reliable uploads.
 
+## Railway deployment
+
+Connect the repository to Railway and use its Dockerfile builder with the repository root as the build context and `Dockerfile` as the Dockerfile path. Leave the Start Command unset so the image starts Apache from the Dockerfile. Set the Pre-deploy Command to `php artisan migrate --force`; do not run database seeding on every application start.
+
+Configure `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL` in Railway. Attach a persistent MySQL database and configure its connection values, along with `SESSION_DRIVER=database` and `CACHE_STORE=database`. Product photos use local storage and will not persist across redeploys unless persistent storage or object storage is configured.
+
 ## Laravel Cloud deployment
 
 Connect the project’s Git repository to Laravel Cloud and attach a MySQL or Postgres database in the same region as the application. Cloud does not support SQLite for production because deployment filesystems are ephemeral. Do not upload `.env`, `vendor`, `node_modules`, the local SQLite database, or generated build output; `.gitignore` excludes these local files.
